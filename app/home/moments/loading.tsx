@@ -1,5 +1,5 @@
-import { PageSkeleton } from "@/components/PageSkeleton";
+import { SavedLibraryLoading } from "@/components/SavedLibrary";
 
 export default function Loading() {
-  return <PageSkeleton titleWidth="w-28" cards={4} />;
+  return <SavedLibraryLoading title="Moments" description="Your notes, right where you left them." />;
 }

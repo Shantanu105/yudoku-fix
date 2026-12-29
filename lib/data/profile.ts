@@ -1,12 +1,18 @@
 import { prisma } from "@/lib/prisma";
 import { getMissingCertificateCourseIds } from "@/lib/data/certificates";
-import { subDays, isSameDay } from "date-fns";
+import {
+  formatLocalDateKey,
+  normalizeActivityDateKey,
+  parseDateKeyToLocalDate,
+} from "@/lib/study-activity";
+import { differenceInCalendarDays, startOfDay, subDays } from "date-fns";
 
 interface UserActivity {
   id: string;
   userId: string;
   date: string;
   completed: boolean;
+  studiedSeconds?: number;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -103,7 +109,16 @@ export async function getProfileData(userId: string) {
   const currentStreak = calculateCurrentStreak(activities);
   const longestStreak = calculateLongestStreak(activities);
   const coursesCompleted = certificates.length;
-  const totalWatchTime = calculateTotalWatchTime(completedProgress);
+  const trackedWatchSeconds = activities.reduce(
+    (sum, a) => sum + Math.max(0, a.studiedSeconds ?? 0),
+    0
+  );
+  const watchTimeSource: "tracked" | "estimated" =
+    trackedWatchSeconds > 0 ? "tracked" : "estimated";
+  const totalWatchTime =
+    trackedWatchSeconds > 0
+      ? Math.round(trackedWatchSeconds / 60)
+      : calculateTotalWatchTime(completedProgress);
   let activeCourse = null;
   let lastStudied = null;
 
@@ -167,6 +182,8 @@ export async function getProfileData(userId: string) {
       longestStreak,
       coursesCompleted,
       totalWatchTime,
+      totalWatchSeconds: trackedWatchSeconds,
+      watchTimeSource,
       lastStudied,
     },
     activeCourse,
@@ -174,6 +191,7 @@ export async function getProfileData(userId: string) {
     activities: activities.map((a) => ({
       ...a,
       date: a.date,
+      studiedSeconds: a.studiedSeconds ?? 0,
       createdAt: a.createdAt.toISOString(),
       updatedAt: a.updatedAt.toISOString(),
     })),
@@ -273,43 +291,48 @@ async function createMissingCertificatesForUser(userId: string) {
   });
 }
 
+function getUniqueActiveDates(activities: UserActivity[]): Date[] {
+  const seenKeys = new Set<string>();
+  const dates: Date[] = [];
+
+  for (const activity of activities) {
+    if (!activity.completed && (activity.studiedSeconds ?? 0) <= 0) continue;
+    const key = normalizeActivityDateKey(activity.date);
+    if (!key || seenKeys.has(key)) continue;
+    const parsed = parseDateKeyToLocalDate(key);
+    if (!parsed) continue;
+    seenKeys.add(key);
+    dates.push(parsed);
+  }
+
+  return dates.sort((a, b) => a.getTime() - b.getTime());
+}
+
 function calculateCurrentStreak(activities: UserActivity[]) {
   if (!activities || activities.length === 0) return 0;
 
-  // Get completed activities sorted by date descending
-  const completedActivities = activities
-    .filter((a) => a.completed)
-    .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+  const activeDates = getUniqueActiveDates(activities);
+  if (activeDates.length === 0) return 0;
 
-  if (completedActivities.length === 0) return 0;
-
-  const today = new Date();
+  const activeDateKeys = new Set(
+    activeDates.map((date) => formatLocalDateKey(date))
+  );
+  const today = startOfDay(new Date());
   const yesterday = subDays(today, 1);
 
-  // Check if user has activity today or yesterday
-  const hasActivityToday = completedActivities.some((activity) =>
-    isSameDay(new Date(activity.date), today)
-  );
-  const hasActivityYesterday = completedActivities.some((activity) =>
-    isSameDay(new Date(activity.date), yesterday)
-  );
+  const hasActivityToday = activeDateKeys.has(formatLocalDateKey(today));
+  const hasActivityYesterday = activeDateKeys.has(formatLocalDateKey(yesterday));
 
   if (!hasActivityToday && !hasActivityYesterday) {
     return 0;
   }
 
-  // Start counting streak from the most recent activity
   let currentDate = hasActivityToday ? today : yesterday;
   let currentStreak = 1;
 
-  // Count consecutive days
-  for (let i = 1; i < completedActivities.length; i++) {
+  for (let i = 0; i < activeDates.length; i++) {
     const prevDate = subDays(currentDate, 1);
-    const hasActivity = completedActivities.some((activity) =>
-      isSameDay(new Date(activity.date), prevDate)
-    );
-
-    if (hasActivity) {
+    if (activeDateKeys.has(formatLocalDateKey(prevDate))) {
       currentStreak++;
       currentDate = prevDate;
     } else {
@@ -323,24 +346,16 @@ function calculateCurrentStreak(activities: UserActivity[]) {
 function calculateLongestStreak(activities: UserActivity[]) {
   if (!activities || activities.length === 0) return 0;
 
-  const completedActivities = activities
-    .filter((a) => a.completed)
-    .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
-
-  if (completedActivities.length === 0) return 0;
+  const activeDates = getUniqueActiveDates(activities);
+  if (activeDates.length === 0) return 0;
 
   let longestStreak = 0;
   let tempStreak = 0;
   let prevDate: Date | null = null;
 
-  for (const activity of completedActivities) {
-    const currentDate = new Date(activity.date);
-
+  for (const currentDate of activeDates) {
     if (prevDate) {
-      const daysDiff = Math.floor(
-        (currentDate.getTime() - prevDate.getTime()) / (1000 * 60 * 60 * 24)
-      );
-
+      const daysDiff = differenceInCalendarDays(currentDate, prevDate);
       if (daysDiff === 1) {
         tempStreak++;
       } else {

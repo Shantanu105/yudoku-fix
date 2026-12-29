@@ -4,6 +4,8 @@ import React, { useState } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { ArrowRight, Trash2 } from "lucide-react";
+import { updateCourseList } from "@/lib/course-cache";
+import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { DeleteCourseDialog } from "./DeleteCourseDialog";
@@ -34,6 +36,7 @@ interface CourseCardProps {
 
 const CourseCard: React.FC<CourseCardProps> = ({ course, isPrimary }) => {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
 
   const completionPercentage = course.completionPercentage;
@@ -54,6 +57,7 @@ const CourseCard: React.FC<CourseCardProps> = ({ course, isPrimary }) => {
       }
 
       toast.success("Course deleted successfully");
+      updateCourseList(queryClient, course.id);
       router.refresh();
     } catch {
       toast.error("Failed to delete course");

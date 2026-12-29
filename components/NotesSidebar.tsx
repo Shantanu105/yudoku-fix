@@ -176,6 +176,7 @@ export function NotesSidebar({
     },
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: ["notes", videoId] });
+      queryClient.invalidateQueries({ queryKey: ["moments"] });
     },
   });
 
@@ -210,6 +211,7 @@ export function NotesSidebar({
     },
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: ["notes", videoId] });
+      queryClient.invalidateQueries({ queryKey: ["moments"] });
     },
   });
 

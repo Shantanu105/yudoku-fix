@@ -1,4 +1,8 @@
+"use client";
+
 import React from "react";
+import { useQuery } from "@tanstack/react-query";
+import { dashboardQuery } from "@/lib/course-cache";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Play } from "lucide-react";
@@ -25,7 +29,8 @@ interface HomeClientProps {
   dashboardData: CourseDashboardData;
 }
 
-export default function HomeClient({ dashboardData }: HomeClientProps) {
+export default function HomeClient({ dashboardData: initialData }: HomeClientProps) {
+  const { data: dashboardData } = useQuery({ ...dashboardQuery, initialData });
   const { courses, currentTask: nextTask } = dashboardData;
   const recentlyWatchedVideos = dashboardData.recentActivity.slice(0, 3);
 

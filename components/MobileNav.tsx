@@ -22,16 +22,18 @@ export function MobileNav({ session }: MobileNavProps) {
 
   return (
     <Sheet open={isOpen} onOpenChange={setIsOpen}>
-      <SheetTrigger asChild>
+      <SheetTrigger asChild aria-controls="mobile-navigation-panel">
         <Button
           variant="ghost"
           size="icon"
+          aria-label="Open navigation menu"
           className="fixed top-4 left-4 z-50 bg-background text-foreground hover:bg-accent hover:text-primary border border-border"
         >
           <Menu className="h-5 w-5" />
         </Button>
       </SheetTrigger>
       <SheetContent
+        id="mobile-navigation-panel"
         side="left"
         className="p-0 w-[280px] sm:w-[320px] bg-background border-r border-border"
       >

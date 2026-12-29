@@ -220,13 +220,14 @@ model Certificate {
 
 // UserActivity model (track daily activity and streaks)
 model UserActivity {
-  id        String   @id @default(cuid())
-  userId    String
-  date      String   // Keep as String to maintain existing data format
-  completed Boolean  @default(false)
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  id             String   @id @default(cuid())
+  userId         String
+  date           String   // Keep as String to maintain existing data format
+  completed      Boolean  @default(false)
+  studiedSeconds Int      @default(0)
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
 
   @@unique([userId, date])
   @@index([userId])

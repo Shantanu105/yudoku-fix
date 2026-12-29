@@ -6,7 +6,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Trash2 } from "lucide-react";
-import { PageSkeleton } from "@/components/PageSkeleton";
+import { MomentsIcon } from "@/components/NavigationIcons";
+import { SavedLibrary, SavedLibraryEmpty, SavedLibraryLoading } from "@/components/SavedLibrary";
 
 type Moment = {
   id: string;
@@ -43,7 +44,7 @@ function formatTime(seconds: number) {
 }
 
 async function getMoments() {
-  const res = await fetch("/api/notes?all=true");
+  const res = await fetch("/api/notes?all=true", { cache: "no-store" });
   if (!res.ok) throw new Error("Failed to fetch moments");
   return (await res.json()) as Moment[];
 }
@@ -54,6 +55,7 @@ export default function MomentsPage() {
     data = [],
     isLoading,
     error,
+    refetch,
   } = useQuery({
     queryKey: ["moments"],
     queryFn: getMoments,
@@ -88,6 +90,7 @@ export default function MomentsPage() {
       );
     },
     onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["notes"] });
       toast.success("Moment deleted");
     },
     onSettled: () => {
@@ -135,34 +138,24 @@ export default function MomentsPage() {
     }));
   }, [data]);
 
-  if (error) {
-    toast.error("Failed to load moments");
-  }
-
   if (isLoading) {
-    return <PageSkeleton titleWidth="w-28" cards={4} />;
+    return <SavedLibraryLoading title="Moments" description="Your notes, right where you left them." />;
   }
 
   return (
-    <div className="min-h-screen bg-background text-foreground">
-      <div className="p-8 md:p-12">
-        <div className="max-w-6xl">
-          <div className="mb-10">
-            <h1 className="text-xl font-medium text-muted-foreground">Moments</h1>
-            <p className="text-sm text-muted-foreground mt-2">
-              Saved timestamps across your courses.
-            </p>
-          </div>
-
-          {grouped.length === 0 ? (
-            <div className="py-20">
-              <p className="text-muted-foreground text-lg">No moments yet.</p>
-            </div>
-          ) : (
+    <SavedLibrary title="Moments" description="Your notes, right where you left them.">
+      {error ? (
+        <div role="alert" className="rounded-xl border border-border bg-card p-8">
+          <p className="font-medium">Couldn’t load your moments.</p>
+          <button onClick={() => refetch()} className="mt-3 text-sm text-muted-foreground underline underline-offset-4 hover:text-foreground">Try again</button>
+        </div>
+      ) : grouped.length === 0 ? (
+        <SavedLibraryEmpty icon={MomentsIcon} title="Your moments will appear here" description="Save a note while watching a lesson to return to that exact point later." />
+      ) : (
             <div className="space-y-10">
               {grouped.map((course) => (
                 <section key={course.courseId}>
-                  <h2 className="text-sm font-medium text-foreground uppercase tracking-wider mb-4">
+                  <h2 className="mb-4 text-lg font-semibold tracking-tight text-foreground">
                     {course.courseTitle}
                   </h2>
 
@@ -170,10 +163,10 @@ export default function MomentsPage() {
                     {course.videos.map((video) => (
                       <div
                         key={video.videoId}
-                        className="rounded-lg border border-border bg-card"
+                        className="overflow-hidden rounded-xl border border-border bg-card"
                       >
-                        <div className="px-4 py-3 border-b border-border">
-                          <p className="text-sm text-foreground truncate">
+                        <div className="border-b border-border px-5 py-4">
+                          <p className="text-sm font-medium text-foreground">
                             {video.videoTitle}
                           </p>
                         </div>
@@ -192,19 +185,19 @@ export default function MomentsPage() {
                               return (
                                 <div
                                   key={moment.id}
-                                  className="flex items-center gap-2 rounded-md px-2 py-1 hover:bg-accent transition-colors"
+                                  className="flex items-start gap-3 rounded-lg px-3 py-2 hover:bg-accent/60 transition-colors"
                                 >
                                   <Link
                                     href={href}
-                                    className="flex items-center gap-3 flex-1 min-w-0 px-1 py-1"
+                                    className="flex items-start gap-4 flex-1 min-w-0 py-1"
                                   >
-                                    <span className="text-[10px] font-mono font-medium text-blue-400 bg-blue-500/10 px-1.5 py-0.5 rounded">
+                                    <span className="shrink-0 text-xs font-mono font-medium text-blue-500 dark:text-blue-400 bg-blue-500/10 px-2 py-1 rounded-md">
                                       {formatTime(moment.timestampSeconds)}
                                     </span>
                                     <span
                                       className={
                                         label
-                                          ? "text-sm text-foreground whitespace-pre-wrap break-words leading-snug"
+                                          ? "min-w-0 text-sm text-foreground whitespace-pre-wrap break-words leading-6"
                                           : "text-sm text-muted-foreground"
                                       }
                                     >
@@ -236,9 +229,7 @@ export default function MomentsPage() {
                 </section>
               ))}
             </div>
-          )}
-        </div>
-      </div>
-    </div>
+      )}
+    </SavedLibrary>
   );
 }

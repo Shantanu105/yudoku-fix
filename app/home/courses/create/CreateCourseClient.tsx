@@ -1,15 +1,16 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState } from "react";
+import { updateCourseList } from "@/lib/course-cache";
+import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { toast } from "sonner";
-import { ArrowLeft, Youtube } from "lucide-react";
+import { ArrowLeft, Loader2, Youtube } from "lucide-react";
 import { format, parse, isValid, isBefore } from "date-fns";
 import { Card, CardContent } from "@/components/ui/card";
 import Link from "next/link";
-import LoadingScreen from "@/components/LoadingScreen";
 
 interface CreateCourseClientProps {
   userId: string;
@@ -19,38 +20,26 @@ export default function CreateCourseClient({
   userId,
 }: CreateCourseClientProps) {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const [isLoading, setIsLoading] = useState(false);
-  const [deadline, setDeadline] = useState<Date | undefined>(undefined);
   const [dateInput, setDateInput] = useState("");
-
-  useEffect(() => {
-    if (deadline) {
-      setDateInput(format(deadline, "MM/dd/yyyy"));
-    }
-  }, [deadline]);
-
-  const handleDateInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const val = e.target.value;
-    setDateInput(val);
-
-    // Only attempt to parse if input length is sufficient (e.g., could be a full date)
-    if (val.length >= 8) {
-      const parsed = parse(val, "MM/dd/yyyy", new Date());
-      if (isValid(parsed) && !isBefore(parsed, new Date())) {
-        setDeadline(parsed);
-      }
-      // Don't unset deadline on invalid input immediately to avoid jumping UI,
-      // but maybe we should if the user clears it?
-      if (val === "") setDeadline(undefined);
-    } else if (val === "") {
-      setDeadline(undefined);
-    }
-  };
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (!userId) {
       toast.error("Please sign in to create a course");
+      return;
+    }
+
+    const date = dateInput.trim();
+    const deadline = date ? parse(date, "dd/MM/yyyy", new Date()) : undefined;
+    if (
+      deadline &&
+      (!isValid(deadline) ||
+        format(deadline, "dd/MM/yyyy") !== date ||
+        isBefore(deadline, new Date()))
+    ) {
+      toast.error("Enter a future date in DD/MM/YYYY format.");
       return;
     }
 
@@ -94,6 +83,7 @@ export default function CreateCourseClient({
       }
 
       const course = await response.json();
+      updateCourseList(queryClient, course.id, course);
       toast.success("Course created successfully!");
       router.push(`/home/courses/${course.id}`);
     } catch (error) {
@@ -107,7 +97,7 @@ export default function CreateCourseClient({
 
   return (
     <div className="min-h-screen bg-background text-foreground font-sans">
-      <main className="min-h-[calc(100vh-4rem)] flex items-center justify-center p-6">
+      <main className="min-h-[calc(100dvh-3.5rem)] md:min-h-dvh md:pr-[clamp(1.5rem,100%-36rem,var(--sidebar-width))] flex items-center justify-center p-6">
         <div className="w-full max-w-xl space-y-8">
           {/* Header */}
           <div className="flex items-center justify-between">
@@ -125,7 +115,7 @@ export default function CreateCourseClient({
 
           <div className="space-y-2">
             <h1 className="text-3xl font-medium tracking-tight text-foreground">
-              Create a course
+              Create a Course
             </h1>
             <p className="text-muted-foreground font-light text-lg">
               Paste either a YouTube playlist link, or a single video link.
@@ -187,9 +177,10 @@ export default function CreateCourseClient({
                     </span>
                   </label>
                   <Input
-                    placeholder="MM/DD/YYYY"
+                    placeholder="DD/MM/YYYY"
                     value={dateInput}
-                    onChange={handleDateInputChange}
+                    aria-label="Target Completion Date"
+                    onChange={(event) => setDateInput(event.target.value)}
                     className="bg-background border-border text-foreground placeholder:text-muted-foreground focus-visible:ring-1 focus-visible:ring-ring focus-visible:border-ring h-12"
                   />
                 </div>
@@ -197,19 +188,12 @@ export default function CreateCourseClient({
                 <div className="space-y-3">
                   <Button
                     type="submit"
-                    className="w-full h-12 bg-primary text-primary-foreground hover:bg-primary/90 font-medium text-base transition-all border-0"
+                    className="w-full h-12 gap-3 bg-primary text-primary-foreground hover:bg-primary/90 font-medium text-[17px] transition-all border-0 disabled:opacity-100"
                     disabled={isLoading}
+                    aria-busy={isLoading}
                   >
-                    {isLoading ? (
-                      <div className="flex items-center gap-2">
-                        <div className="w-4 h-4">
-                          <LoadingScreen variant="inline" />
-                        </div>
-                        <span>Creating...</span>
-                      </div>
-                    ) : (
-                      "Create course"
-                    )}
+                    Create Course
+                    {isLoading && <Loader2 aria-hidden="true" className="h-5 w-5 animate-spin" />}
                   </Button>
                   <p className="text-xs text-muted-foreground text-center">
                     You can change details later.

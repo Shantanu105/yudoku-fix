@@ -1,5 +1,5 @@
-import { PageSkeleton } from "@/components/PageSkeleton";
+import { ProfileSkeleton } from "./ProfileSkeleton";
 
 export default function Loading() {
-  return <PageSkeleton titleWidth="w-28" cards={4} />;
+  return <ProfileSkeleton />;
 }

@@ -14,26 +14,19 @@ import {
 } from "@/components/ui/dropdown-menu";
 import Image from "next/image";
 
-import {
-  BookOpen,
-  Bookmark,
-  Clock,
-  User,
-  LogOut,
-  Home,
-  HelpCircle,
-} from "lucide-react";
+import { LogOut, HelpCircle } from "lucide-react";
+import { HomeIcon, CoursesIcon, MomentsIcon, BookmarksIcon, ProfileIcon } from "@/components/NavigationIcons";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
 
 const learningRoutes = [
   {
     label: "Home",
-    icon: Home,
+    icon: HomeIcon,
     href: "/home",
   },
   {
     label: "My Courses",
-    icon: BookOpen,
+    icon: CoursesIcon,
     href: "/home/mycourses",
   },
 ];
@@ -41,17 +34,17 @@ const learningRoutes = [
 const toolRoutes = [
   {
     label: "Moments",
-    icon: Clock,
+    icon: MomentsIcon,
     href: "/home/moments",
   },
   {
     label: "Bookmarks",
-    icon: Bookmark,
+    icon: BookmarksIcon,
     href: "/home/bookmarks",
   },
   {
     label: "Profile",
-    icon: User,
+    icon: ProfileIcon,
     href: "/home/profile",
   },
 ];
@@ -84,6 +77,8 @@ export function DashboardSidebar({
                 key={route.href}
                 href={route.href}
                 prefetch={true}
+                aria-current={isActive ? "page" : undefined}
+                title={isCollapsed ? route.label : undefined}
                 className={cn(
                   "flex items-center gap-x-3 text-sm px-3 py-2.5 rounded-lg transition-colors duration-150 relative group",
                   isActive
@@ -95,15 +90,17 @@ export function DashboardSidebar({
                 {/* Background for active and hover */}
                 <div
                   className={cn(
-                    "absolute inset-0 rounded-lg transition-colors",
+                    "absolute inset-0 rounded-xl transition-colors",
                     isActive
-                      ? "bg-accent"
+                      ? "bg-accent border border-border shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]"
                       : "bg-transparent group-hover:bg-accent/50"
                   )}
                 />
+                {isActive && <span aria-hidden="true" className="absolute left-0 top-1/2 z-10 h-4 w-[3px] -translate-y-1/2 rounded-r bg-foreground" />}
                 <route.icon
+                  active={isActive}
                   className={cn(
-                    "h-[18px] w-[18px] relative z-10 transition-colors",
+                    "h-5 w-5 shrink-0 relative z-10 transition-colors",
                     isActive
                       ? "text-foreground"
                       : "text-muted-foreground group-hover:text-foreground"
@@ -129,6 +126,8 @@ export function DashboardSidebar({
                 key={route.href}
                 href={route.href}
                 prefetch={true}
+                aria-current={isActive ? "page" : undefined}
+                title={isCollapsed ? route.label : undefined}
                 className={cn(
                   "flex items-center gap-x-3 text-sm px-3 py-2.5 rounded-lg transition-colors duration-150 relative group",
                   isActive
@@ -140,15 +139,17 @@ export function DashboardSidebar({
                 {/* Background for active and hover */}
                 <div
                   className={cn(
-                    "absolute inset-0 rounded-lg transition-colors",
+                    "absolute inset-0 rounded-xl transition-colors",
                     isActive
-                      ? "bg-accent"
+                      ? "bg-accent border border-border shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]"
                       : "bg-transparent group-hover:bg-accent/50"
                   )}
                 />
+                {isActive && <span aria-hidden="true" className="absolute left-0 top-1/2 z-10 h-4 w-[3px] -translate-y-1/2 rounded-r bg-foreground" />}
                 <route.icon
+                  active={isActive}
                   className={cn(
-                    "h-[18px] w-[18px] relative z-10 transition-colors",
+                    "h-5 w-5 shrink-0 relative z-10 transition-colors",
                     isActive
                       ? "text-foreground"
                       : "text-muted-foreground group-hover:text-foreground"
@@ -186,7 +187,7 @@ export function DashboardSidebar({
           />
           <HelpCircle
             className={cn(
-              "h-[18px] w-[18px] relative z-10 transition-colors",
+              "h-5 w-5 shrink-0 relative z-10 transition-colors",
               isWhyYudokuActive
                 ? "text-foreground"
                 : "text-muted-foreground group-hover:text-foreground"

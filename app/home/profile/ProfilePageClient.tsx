@@ -4,11 +4,11 @@ import { useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useSession } from "next-auth/react";
 import { toast } from "sonner";
-import { PageSkeleton } from "@/components/PageSkeleton";
+import { ProfileSkeleton } from "./ProfileSkeleton";
 import ProfileClient, { type ProfileData } from "./ProfileClient";
 
 async function getProfile() {
-  const response = await fetch("/api/profile");
+  const response = await fetch("/api/profile", { cache: "no-store" });
   if (!response.ok) {
     throw new Error("Failed to load profile");
   }
@@ -32,20 +32,20 @@ export default function ProfilePageClient() {
   }, [error]);
 
   if (status === "loading" || isLoading) {
-    return <PageSkeleton titleWidth="w-28" cards={4} />;
+    return <ProfileSkeleton />;
   }
 
   if (error) {
     return (
       <div className="min-h-screen bg-background text-foreground">
-        <main className="container py-12 px-4 max-w-4xl mx-auto">
-          <div className="rounded-lg border border-border bg-card p-8 text-center">
+        <div className="mx-auto max-w-5xl px-6 py-12 sm:px-8">
+          <div className="rounded-xl border border-border bg-card p-8 text-center">
             <h2 className="mb-2 text-xl font-medium text-foreground">
               Error loading profile
             </h2>
             <p className="text-muted-foreground">Please try refreshing.</p>
           </div>
-        </main>
+        </div>
       </div>
     );
   }

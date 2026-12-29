@@ -80,5 +80,51 @@ describe("getProfileData certificate backfill", () => {
       prismaMock.certificate.findMany.mock.invocationCallOrder[1]
     );
     expect(result?.stats.coursesCompleted).toBe(1);
+    expect(result?.stats.watchTimeSource).toBe("estimated");
+    expect(result?.stats.totalWatchSeconds).toBe(0);
+  });
+
+  it("uses tracked UserActivity studiedSeconds for watch time when present", async () => {
+    const { getProfileData } = await import("@/lib/data/profile");
+    const createdAt = new Date("2026-01-01T00:00:00.000Z");
+
+    prismaMock.user.findUnique.mockResolvedValue({
+      id: "user-1",
+      name: "User",
+      email: "user@example.com",
+      image: null,
+      bio: null,
+      createdAt,
+    });
+    prismaMock.course.findMany.mockResolvedValue([]);
+    prismaMock.certificate.findMany.mockResolvedValue([]);
+    prismaMock.videoProgress.findMany.mockResolvedValue([]);
+    prismaMock.videoProgress.findFirst.mockResolvedValue(null);
+    prismaMock.userActivity.findMany.mockResolvedValue([
+      {
+        id: "act-1",
+        userId: "user-1",
+        date: "2026-12-26",
+        completed: true,
+        studiedSeconds: 3600,
+        createdAt,
+        updatedAt: createdAt,
+      },
+      {
+        id: "act-2",
+        userId: "user-1",
+        date: "2026-12-27",
+        completed: true,
+        studiedSeconds: 4680,
+        createdAt,
+        updatedAt: createdAt,
+      },
+    ]);
+
+    const result = await getProfileData("user-1");
+
+    expect(result?.stats.watchTimeSource).toBe("tracked");
+    expect(result?.stats.totalWatchSeconds).toBe(8280);
+    expect(result?.stats.totalWatchTime).toBe(138);
   });
 });

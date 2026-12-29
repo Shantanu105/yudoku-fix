@@ -12,6 +12,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { YouTubePlayer } from "react-youtube";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useQueryClient } from "@tanstack/react-query";
 
 import {
   Check,
@@ -23,9 +24,13 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import dynamic from "next/dynamic";
-import VideoPlayer from "./VideoPlayer";
+import VideoPlayer, {
+  type StudyDeltaHandlers,
+  type VideoProgressCallbackOptions,
+} from "./VideoPlayer";
 import KeyboardShortcuts from "./KeyboardShortcuts";
 import { shouldSaveProgress, type ProgressSaveSnapshot } from "@/lib/progress-save";
+import { formatLocalDateKey } from "@/lib/study-activity";
 
 const NotesSidebar = dynamic(
   () => import("@/components/NotesSidebar").then((mod) => ({ default: mod.NotesSidebar })),
@@ -56,12 +61,14 @@ const StableVideoContainer = memo(
     startTime,
     onReady,
     onProgress,
+    onRegisterDeltaHandlers,
     isReadingMode,
   }: {
     videoId: string;
     startTime: number;
     onReady: (player: YouTubePlayer) => void;
-    onProgress: (time: number, options?: { force?: boolean }) => void;
+    onProgress: (time: number, options?: VideoProgressCallbackOptions) => void;
+    onRegisterDeltaHandlers: (handlers: StudyDeltaHandlers | null) => void;
     isReadingMode: boolean;
   }) => {
     return (
@@ -71,6 +78,7 @@ const StableVideoContainer = memo(
           initialTimestamp={startTime}
           onReady={onReady}
           onProgress={onProgress}
+          onRegisterDeltaHandlers={onRegisterDeltaHandlers}
           isReadingMode={isReadingMode}
         />
       </div>
@@ -91,12 +99,21 @@ export default function CoursePlayer({
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
+  const queryClient = useQueryClient();
 
   const [currentVideoIndex, setCurrentVideoIndex] = useState(initialVideoIndex);
   const playerRef = useRef<YouTubePlayer | null>(null);
   const progressIntervalRef = useRef<NodeJS.Timeout | null>(null);
   const suppressAutoChapterUntilRef = useRef<number>(0);
   const lastProgressSaveRef = useRef<ProgressSaveSnapshot>(null);
+  const studyDeltaHandlersRef = useRef<StudyDeltaHandlers | null>(null);
+
+  const registerDeltaHandlers = useCallback(
+    (handlers: StudyDeltaHandlers | null) => {
+      studyDeltaHandlersRef.current = handlers;
+    },
+    []
+  );
   const [isNotesOpen, setIsNotesOpen] = useState(false);
   const [uiTimeSeconds, setUiTimeSeconds] = useState(0);
   const [currentChapterIndex, setCurrentChapterIndex] = useState(0);
@@ -132,7 +149,7 @@ export default function CoursePlayer({
 
     const loadBookmarks = async () => {
       try {
-        const res = await fetch(`/api/bookmarks?courseId=${course.id}`);
+        const res = await fetch(`/api/bookmarks?courseId=${course.id}`, { cache: "no-store" });
         if (!res.ok) return;
 
         const data = (await res.json()) as Array<{
@@ -170,30 +187,57 @@ export default function CoursePlayer({
     );
   }, [currentVideoIndex, onVideoIndexChange]);
 
-  const persistCurrentTime = useCallback(async (videoId: string) => {
-    const player = playerRef.current;
-    if (!player || typeof player.getCurrentTime !== "function") return;
+  const persistCurrentTime = useCallback(
+    async (videoId: string) => {
+      const player = playerRef.current;
+      const rawTime =
+        player && typeof player.getCurrentTime === "function"
+          ? player.getCurrentTime()
+          : 0;
+      const hasValidTime = Number.isFinite(rawTime) && rawTime > 0;
+      const delta = studyDeltaHandlersRef.current?.flush() ?? 0;
 
-    const time = player.getCurrentTime();
-    if (!Number.isFinite(time) || time <= 0) return;
+      if (!hasValidTime && delta <= 0) return;
 
-    try {
-      const seconds = Math.floor(time);
-      await fetch(`/api/videos/${videoId}/progress`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ lastWatchedSeconds: seconds }),
-        keepalive: true,
-      });
-      lastProgressSaveRef.current = {
-        videoId,
-        seconds,
-        savedAt: Date.now(),
-      };
-    } catch {
-      // ignore
-    }
-  }, []);
+      const payload: {
+        lastWatchedSeconds?: number;
+        studiedSecondsDelta?: number;
+        activityDate?: string;
+      } = {};
+      if (hasValidTime) {
+        payload.lastWatchedSeconds = Math.floor(rawTime);
+      }
+      if (delta > 0) {
+        payload.studiedSecondsDelta = delta;
+        payload.activityDate = formatLocalDateKey();
+      }
+
+      try {
+        const res = await fetch(`/api/videos/${videoId}/progress`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+          keepalive: true,
+        });
+        if (!res.ok) {
+          if (delta > 0) studyDeltaHandlersRef.current?.restore(delta);
+          return;
+        }
+        if (hasValidTime) {
+          lastProgressSaveRef.current = {
+            videoId,
+            seconds: Math.floor(rawTime),
+            savedAt: Date.now(),
+          };
+        }
+        void queryClient.invalidateQueries({ queryKey: ["courses"] });
+        void queryClient.invalidateQueries({ queryKey: ["profile"] });
+      } catch {
+        if (delta > 0) studyDeltaHandlersRef.current?.restore(delta);
+      }
+    },
+    [queryClient]
+  );
 
   useEffect(() => {
     if (
@@ -255,6 +299,11 @@ export default function CoursePlayer({
   const handleVideoProgress = useCallback(
     async (videoId: string) => {
       const isCompleted = watchedVideos.has(videoId);
+      const nextCompleted = !isCompleted;
+      const delta = nextCompleted
+        ? studyDeltaHandlersRef.current?.flush() ?? 0
+        : 0;
+
       // Optimistically update UI
       setWatchedVideos((prev) => {
         const newSet = new Set(prev);
@@ -266,26 +315,39 @@ export default function CoursePlayer({
         return newSet;
       });
       try {
+        const payload: {
+          completed: boolean;
+          studiedSecondsDelta?: number;
+          activityDate?: string;
+        } = { completed: nextCompleted };
+        if (nextCompleted) {
+          payload.activityDate = formatLocalDateKey();
+          if (delta > 0) {
+            payload.studiedSecondsDelta = delta;
+          }
+        }
+
         const response = await fetch(`/api/videos/${videoId}/progress`, {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
           },
-          body: JSON.stringify({
-            completed: !isCompleted,
-          }),
+          body: JSON.stringify(payload),
         });
 
         if (!response.ok) {
           throw new Error("Failed to update video progress");
         }
 
+        void queryClient.invalidateQueries({ queryKey: ["courses"] });
+        void queryClient.invalidateQueries({ queryKey: ["profile"] });
+
         if (onVideoProgressChange) {
-          onVideoProgressChange(videoId, !isCompleted);
+          onVideoProgressChange(videoId, nextCompleted);
         } else {
           window.dispatchEvent(
             new CustomEvent("videoProgressUpdate", {
-              detail: { videoId, completed: !isCompleted },
+              detail: { videoId, completed: nextCompleted },
             })
           );
         }
@@ -296,6 +358,7 @@ export default function CoursePlayer({
             : "Video marked as completed"
         );
       } catch {
+        if (delta > 0) studyDeltaHandlersRef.current?.restore(delta);
         // Revert optimistic update
         setWatchedVideos((prev) => {
           const newSet = new Set(prev);
@@ -309,7 +372,7 @@ export default function CoursePlayer({
         toast.error("Failed to update video progress");
       }
     },
-    [onVideoProgressChange, watchedVideos]
+    [onVideoProgressChange, queryClient, watchedVideos]
   );
 
   const handleBookmark = useCallback(
@@ -354,6 +417,7 @@ export default function CoursePlayer({
           throw new Error("Failed to update bookmark");
         }
 
+        void queryClient.invalidateQueries({ queryKey: ["bookmarks"] });
         toast.success(
           newBookmarkStatus ? "Video bookmarked" : "Bookmark removed"
         );
@@ -371,7 +435,7 @@ export default function CoursePlayer({
         toast.error("Failed to update bookmark");
       }
     },
-    [bookmarkedVideos]
+    [bookmarkedVideos, queryClient]
   );
 
   const handlePreviousVideo = () => {
@@ -450,38 +514,67 @@ export default function CoursePlayer({
   }, [chapters, isSingleVideoChapterCourse]);
 
   const saveProgress = useCallback(
-    async (time: number, options?: { force?: boolean }) => {
+    async (time: number, options?: VideoProgressCallbackOptions) => {
       if (!currentVideo) return;
-      if (!Number.isFinite(time) || time <= 0) return;
+      const hasValidTime = Number.isFinite(time) && time > 0;
+      const seconds = hasValidTime ? Math.floor(time) : 0;
+      const delta = Math.max(0, Math.floor(options?.studiedSecondsDelta ?? 0));
 
-      const seconds = Math.floor(time);
-      if (
-        !shouldSaveProgress({
+      const shouldSavePosition =
+        hasValidTime &&
+        shouldSaveProgress({
           previous: lastProgressSaveRef.current,
           videoId: currentVideo.id,
           seconds,
           force: options?.force,
-        })
-      ) {
+        });
+
+      if (!shouldSavePosition && delta <= 0) {
         return;
       }
 
+      const payload: {
+        lastWatchedSeconds?: number;
+        studiedSecondsDelta?: number;
+        activityDate?: string;
+      } = {};
+      if (shouldSavePosition) {
+        payload.lastWatchedSeconds = seconds;
+      }
+      if (delta > 0) {
+        payload.studiedSecondsDelta = delta;
+        payload.activityDate = formatLocalDateKey();
+      }
+
       try {
-        await fetch(`/api/videos/${currentVideo.id}/progress`, {
+        const res = await fetch(`/api/videos/${currentVideo.id}/progress`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ lastWatchedSeconds: seconds }),
+          body: JSON.stringify(payload),
+          ...(options?.keepalive ? { keepalive: true } : {}),
         });
-        lastProgressSaveRef.current = {
-          videoId: currentVideo.id,
-          seconds,
-          savedAt: Date.now(),
-        };
+        if (!res.ok) {
+          if (delta > 0 && !options?.keepalive) {
+            studyDeltaHandlersRef.current?.restore(delta);
+          }
+          return;
+        }
+        if (shouldSavePosition) {
+          lastProgressSaveRef.current = {
+            videoId: currentVideo.id,
+            seconds,
+            savedAt: Date.now(),
+          };
+        }
+        void queryClient.invalidateQueries({ queryKey: ["courses"] });
+        void queryClient.invalidateQueries({ queryKey: ["profile"] });
       } catch {
-        // ignore
+        if (delta > 0 && !options?.keepalive) {
+          studyDeltaHandlersRef.current?.restore(delta);
+        }
       }
     },
-    [currentVideo]
+    [currentVideo, queryClient]
   );
 
   // Save position when tab is hidden or page is unloading.
@@ -608,40 +701,58 @@ export default function CoursePlayer({
       );
   }, [chapters, isSingleVideoChapterCourse]);
 
-  const markChapterComplete = useCallback(async (chapterId: string) => {
-    if (!chapterId) return;
-    setChapterCompleteIds((prev) => {
-      const next = new Set(prev);
-      next.add(chapterId);
-      return next;
-    });
+  const markChapterComplete = useCallback(
+    async (chapterId: string) => {
+      if (!chapterId) return;
+      const delta = studyDeltaHandlersRef.current?.flush() ?? 0;
 
-    window.dispatchEvent(
-      new CustomEvent("chapterProgressUpdate", {
-        detail: { chapterId, completed: true },
-      })
-    );
-
-    try {
-      const res = await fetch(`/api/chapters/${chapterId}/progress`, {
-        method: "POST",
-      });
-      if (!res.ok) throw new Error("Failed to update chapter");
-    } catch {
-      // If the request failed, allow retry by removing optimistic completion.
       setChapterCompleteIds((prev) => {
         const next = new Set(prev);
-        next.delete(chapterId);
+        next.add(chapterId);
         return next;
       });
 
       window.dispatchEvent(
         new CustomEvent("chapterProgressUpdate", {
-          detail: { chapterId, completed: false },
+          detail: { chapterId, completed: true },
         })
       );
-    }
-  }, []);
+
+      try {
+        const payload: {
+          studiedSecondsDelta?: number;
+          activityDate?: string;
+        } = { activityDate: formatLocalDateKey() };
+        if (delta > 0) {
+          payload.studiedSecondsDelta = delta;
+        }
+
+        const res = await fetch(`/api/chapters/${chapterId}/progress`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        if (!res.ok) throw new Error("Failed to update chapter");
+        void queryClient.invalidateQueries({ queryKey: ["courses"] });
+        void queryClient.invalidateQueries({ queryKey: ["profile"] });
+      } catch {
+        if (delta > 0) studyDeltaHandlersRef.current?.restore(delta);
+        // If the request failed, allow retry by removing optimistic completion.
+        setChapterCompleteIds((prev) => {
+          const next = new Set(prev);
+          next.delete(chapterId);
+          return next;
+        });
+
+        window.dispatchEvent(
+          new CustomEvent("chapterProgressUpdate", {
+            detail: { chapterId, completed: false },
+          })
+        );
+      }
+    },
+    [queryClient]
+  );
 
   // Auto-complete when playback passes chapter end.
   useEffect(() => {
@@ -812,6 +923,7 @@ export default function CoursePlayer({
             startTime={startTime}
             onReady={onPlayerReady}
             onProgress={saveProgress}
+            onRegisterDeltaHandlers={registerDeltaHandlers}
             isReadingMode={false}
           />
         </div>

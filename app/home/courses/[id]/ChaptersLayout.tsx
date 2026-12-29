@@ -27,8 +27,8 @@ export default function ChaptersLayout({
   }, []);
 
   return (
-    <div className="flex flex-col lg:flex-row gap-4 lg:h-full min-h-0">
-      <div className="flex-1 lg:h-full min-h-0 lg:overflow-y-auto">
+    <div className="flex flex-col lg:flex-row gap-4 lg:gap-10 lg:h-full min-h-0">
+      <div className="flex-1 min-w-0 lg:h-full min-h-0 lg:overflow-y-auto">
         {player}
       </div>
       <div

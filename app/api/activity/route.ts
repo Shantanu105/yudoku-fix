@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
+import { formatLocalDateKey, normalizeActivityDateKey, parseDateKeyToLocalDate } from "@/lib/study-activity";
 import { z } from "zod";
 
 // Define a basic schema for activity validation
@@ -44,8 +45,8 @@ export async function GET(req: NextRequest) {
       where: {
         userId: session.user.id,
         date: {
-          gte: startDate.toISOString(),
-          lte: endDate.toISOString(),
+          gte: formatLocalDateKey(startDate),
+          lte: formatLocalDateKey(endDate) + "T23:59:59.999Z",
         },
       },
       orderBy: {
@@ -54,7 +55,7 @@ export async function GET(req: NextRequest) {
     });
 
     return NextResponse.json(activities, {
-      headers: { "Cache-Control": "private, s-maxage=60, stale-while-revalidate=300" },
+      headers: { "Cache-Control": "private, no-store" },
     });
   } catch (error) {
     // console.error("Error in GET /api/activity:", error);
@@ -75,11 +76,14 @@ export async function POST(req: Request) {
     const body = await req.json();
     const { date, completed } = activitySchema.parse(body);
 
+    const dateKey = normalizeActivityDateKey(date);
+    if (!dateKey || !parseDateKeyToLocalDate(dateKey)) return NextResponse.json({ error: "Invalid date" }, { status: 400 });
+
     const activity = await prisma.userActivity.upsert({
       where: {
         userId_date: {
           userId: session.user.id,
-          date: new Date(date).toISOString(),
+          date: dateKey,
         },
       },
       update: {
@@ -87,7 +91,7 @@ export async function POST(req: Request) {
       },
       create: {
         userId: session.user.id,
-        date: new Date(date).toISOString(),
+        date: dateKey,
         completed: completed,
       },
     });

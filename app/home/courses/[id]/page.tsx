@@ -122,7 +122,7 @@ export default async function CoursePage({
   return (
     <div className="min-h-screen lg:h-screen bg-background text-foreground lg:overflow-hidden">
       <div className="bg-background h-full">
-        <main className="container h-full min-h-0 pt-16 lg:pt-6 pb-6 px-4 lg:px-6">
+        <main className="container h-full min-h-0 pt-16 lg:pt-6 pb-6 px-4 lg:pl-4 lg:pr-6">
           {renderAsChapterCourse ? (
             <ChaptersLayout
               player={

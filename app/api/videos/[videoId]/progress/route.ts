@@ -1,9 +1,14 @@
 import { auth } from "@/lib/auth-compat";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { format, startOfDay } from "date-fns";
 import { z } from "zod";
 import { isCourseCompleteFromCounts } from "@/lib/data/certificates";
+import {
+  clampStudyDeltaSeconds,
+  DATE_KEY_REGEX,
+  MAX_STUDY_DELTA_SECONDS,
+  resolveActivityDateKey,
+} from "@/lib/study-activity";
 
 export async function POST(
   req: Request,
@@ -19,10 +24,17 @@ export async function POST(
     const bodySchema = z.object({
       completed: z.boolean().optional(),
       lastWatchedSeconds: z.number().min(0).optional(),
+      studiedSecondsDelta: z
+        .number()
+        .min(0)
+        .max(MAX_STUDY_DELTA_SECONDS)
+        .optional(),
+      activityDate: z.string().regex(DATE_KEY_REGEX).optional(),
     });
 
     const body = await req.json();
-    const { completed, lastWatchedSeconds } = bodySchema.parse(body);
+    const { completed, lastWatchedSeconds, studiedSecondsDelta, activityDate } =
+      bodySchema.parse(body);
 
     const video = await prisma.video.findFirst({
       where: { id: videoId, course: { userId } },
@@ -58,16 +70,30 @@ export async function POST(
       },
     });
 
-    // If video is completed, record activity for today and check course completion
-    if (completed) {
-      const today = format(startOfDay(new Date()), "yyyy-MM-dd");
+    const delta = clampStudyDeltaSeconds(studiedSecondsDelta);
+    const activityDateKey = resolveActivityDateKey(activityDate);
 
+    // Record daily activity when a video is completed or playback time elapsed.
+    if (completed || delta > 0) {
       await prisma.userActivity.upsert({
-        where: { userId_date: { userId, date: today } },
-        update: { completed: true },
-        create: { userId, date: today, completed: true },
+        where: { userId_date: { userId, date: activityDateKey } },
+        update:
+          delta > 0
+            ? { completed: true, studiedSeconds: { increment: delta } }
+            : { completed: true },
+        create:
+          delta > 0
+            ? {
+                userId,
+                date: activityDateKey,
+                completed: true,
+                studiedSeconds: delta,
+              }
+            : { userId, date: activityDateKey, completed: true },
       });
+    }
 
+    if (completed) {
       await checkAndCreateCertificate(userId, video.courseId);
     }
 

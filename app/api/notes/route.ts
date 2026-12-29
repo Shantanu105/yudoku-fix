@@ -126,7 +126,7 @@ export async function GET(req: NextRequest) {
       })
     );
 
-    return timedJson(notes, timer);
+    return timedJson(notes, timer, { headers: { "Cache-Control": "private, no-store" } });
   } catch (error) {
     // eslint-disable-next-line no-console
     console.warn("Error fetching notes:", error);

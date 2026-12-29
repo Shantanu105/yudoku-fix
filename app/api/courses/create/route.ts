@@ -93,7 +93,8 @@ export async function POST(req: Request) {
         });
 
         if (playlistDetails.videos.length > 0) {
-          await tx.video.createMany({
+          const videos = await tx.video.createManyAndReturn({
+            select: { id: true, order: true, title: true },
             data: playlistDetails.videos.map((video, index) => ({
               title: video.title,
               videoId: video.youtubeId,
@@ -101,12 +102,20 @@ export async function POST(req: Request) {
               courseId: course.id,
             })),
           });
+          const first = videos.find((video) => video.order === 0);
+          return {
+            ...course,
+            totalUnits: videos.length,
+            nextVideoId: first?.id ?? null,
+            nextVideoTitle: first?.title ?? null,
+            isChapterCourse: false,
+          };
         }
 
-        return course;
+        return { ...course, totalUnits: 0, nextVideoId: null, isChapterCourse: false };
       });
 
-      return NextResponse.json(course, { status: 201 });
+      return NextResponse.json({ ...course, completedUnits: 0, completionPercentage: 0 }, { status: 201 });
     }
 
     // Otherwise, treat it as a single-video chapter course.
@@ -182,7 +191,8 @@ export async function POST(req: Request) {
         },
       });
 
-      await tx.chapter.createMany({
+      const createdChapters = await tx.chapter.createManyAndReturn({
+        select: { id: true, order: true },
         data: chapters.map((c) => ({
           videoId: video.id,
           title: c.title,
@@ -192,10 +202,17 @@ export async function POST(req: Request) {
         })),
       });
 
-      return course;
+      return {
+        ...course,
+        totalUnits: chapters.length,
+        nextVideoId: video.id,
+        nextVideoTitle: video.title,
+        nextChapterId: createdChapters.find((chapter) => chapter.order === 0)?.id ?? null,
+        isChapterCourse: true,
+      };
     });
 
-    return NextResponse.json(course, { status: 201 });
+    return NextResponse.json({ ...course, completedUnits: 0, completionPercentage: 0 }, { status: 201 });
   } catch {
     return NextResponse.json(
       { error: "Failed to create course. Please try again later." },

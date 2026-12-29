@@ -1,10 +1,26 @@
 import { NextResponse } from "next/server";
+import { z } from "zod";
 import { auth } from "@/auth";
 import { db } from "@/lib/db";
 import { isCourseCompleteFromCounts } from "@/lib/data/certificates";
+import {
+  clampStudyDeltaSeconds,
+  DATE_KEY_REGEX,
+  MAX_STUDY_DELTA_SECONDS,
+  resolveActivityDateKey,
+} from "@/lib/study-activity";
+
+const bodySchema = z.object({
+  studiedSecondsDelta: z
+    .number()
+    .min(0)
+    .max(MAX_STUDY_DELTA_SECONDS)
+    .optional(),
+  activityDate: z.string().regex(DATE_KEY_REGEX).optional(),
+});
 
 export async function POST(
-  _req: Request,
+  req: Request,
   { params }: { params: Promise<{ chapterId: string }> }
 ) {
   const session = await auth();
@@ -16,6 +32,24 @@ export async function POST(
   if (!chapterId) {
     return NextResponse.json(
       { error: "Chapter ID is required" },
+      { status: 400 }
+    );
+  }
+
+  let rawBody: unknown = {};
+  try {
+    const text = await req.text();
+    if (text.trim()) {
+      rawBody = JSON.parse(text);
+    }
+  } catch {
+    return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
+  }
+
+  const parsed = bodySchema.safeParse(rawBody);
+  if (!parsed.success) {
+    return NextResponse.json(
+      { error: "Validation Error", errors: parsed.error.errors },
       { status: 400 }
     );
   }
@@ -63,6 +97,35 @@ export async function POST(
       completed: true,
       completedAt: new Date(),
     },
+  });
+
+  const delta = clampStudyDeltaSeconds(parsed.data.studiedSecondsDelta);
+  const activityDateKey = resolveActivityDateKey(parsed.data.activityDate);
+
+  await db.userActivity.upsert({
+    where: {
+      userId_date: {
+        userId: session.user.id,
+        date: activityDateKey,
+      },
+    },
+    update:
+      delta > 0
+        ? { completed: true, studiedSeconds: { increment: delta } }
+        : { completed: true },
+    create:
+      delta > 0
+        ? {
+            userId: session.user.id,
+            date: activityDateKey,
+            completed: true,
+            studiedSeconds: delta,
+          }
+        : {
+            userId: session.user.id,
+            date: activityDateKey,
+            completed: true,
+          },
   });
 
   await createCertificateIfChapterCourseCompleted(

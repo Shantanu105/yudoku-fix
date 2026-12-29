@@ -46,8 +46,8 @@ export default function CourseSession({
   );
 
   return (
-    <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:h-full min-h-0">
-      <div className="lg:col-span-8 lg:h-full min-h-0 lg:overflow-y-auto">
+    <div className="grid grid-cols-1 gap-4 lg:gap-8 lg:grid-cols-12 lg:h-full min-h-0">
+      <div className="lg:col-span-8 lg:pr-3 lg:h-full min-h-0 lg:overflow-y-auto">
         <CoursePlayer
           course={course}
           initialVideoIndex={initialVideoIndex}

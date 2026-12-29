@@ -77,7 +77,7 @@ export default function HomeLayoutClient({
       <main
         className={cn(
           "transition-all duration-200 ease-in-out bg-background min-h-screen",
-          isCollapsed ? "md:pl-16" : "md:pl-64"
+          isCollapsed ? "md:pl-16 md:[--sidebar-width:4rem]" : "md:pl-64 md:[--sidebar-width:16rem]"
         )}
       >
         <div className="h-full min-h-screen bg-background">

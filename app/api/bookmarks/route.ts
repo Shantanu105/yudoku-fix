@@ -55,7 +55,7 @@ export async function GET(req: Request) {
 
     return timedJson(formattedBookmarks, timer, {
       headers: {
-        "Cache-Control": "private, s-maxage=60, stale-while-revalidate=300",
+        "Cache-Control": "private, no-store",
       },
     });
   } catch {

@@ -25,11 +25,11 @@ export async function GET() {
     );
 
     return timedJson(
-      { courses: dashboardData.courses },
+      dashboardData,
       timer,
       {
         headers: {
-          "Cache-Control": "private, s-maxage=60, stale-while-revalidate=300",
+          "Cache-Control": "private, no-store",
         },
       }
     );
