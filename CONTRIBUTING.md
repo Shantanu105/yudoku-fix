@@ -1,53 +1,30 @@
 # Contributing to Yudoku
 
-Contributions are welcome. Bug fixes, new features, docs improvements, whatever.
+Contributions are welcome: bug fixes, features, tests, and documentation.
 
-## What you'll need
+This guide covers how to work in the repository. To install tools, configure PostgreSQL, YouTube Data API v3, and Google OAuth, follow [SETUP.md](SETUP.md) first.
 
-- [Bun](https://bun.sh/)
-- [PostgreSQL](https://www.postgresql.org/)
-- [Git](https://git-scm.com/)
-- A [Google API key](https://console.cloud.google.com/) with YouTube Data API v3 enabled
-- A Google OAuth app for sign-in
+---
 
-## Getting it running
+## Ways to contribute
 
-1. **Fork & clone**
+- Report a bug with steps to reproduce
+- Suggest or implement a feature
+- Improve documentation
+- Add or fix tests
+- Review an open pull request
 
-   ```bash
-   git clone https://github.com/<your-username>/yudoku.git
-   cd yudoku
-   ```
+If you are unsure whether a change belongs in the project, open an issue before starting a large piece of work.
 
-2. **Install dependencies**
+---
 
-   ```bash
-   bun install
-   ```
+## Before you start
 
-3. **Set up your `.env`**
+1. Set up the project with [SETUP.md](SETUP.md).
+2. Confirm the app runs locally with `bun dev`.
+3. Fork the repository if you do not have write access, then clone your fork.
 
-   ```env
-   DATABASE_URL=           # PostgreSQL connection string (pooled)
-   DIRECT_URL=             # PostgreSQL direct connection string
-   AUTH_SECRET=             # Random secret - run `openssl rand -base64 32`
-   AUTH_GOOGLE_ID=          # Google OAuth client ID
-   AUTH_GOOGLE_SECRET=      # Google OAuth client secret
-   YOUTUBE_API_KEY=         # YouTube Data API v3 key
-   ```
-
-4. **Set up the database**
-
-   ```bash
-   bunx prisma migrate dev
-   bunx prisma generate
-   ```
-
-5. **Start the dev server**
-
-   ```bash
-   bun dev
-   ```
+---
 
 ## Project structure
 
@@ -55,17 +32,24 @@ Contributions are welcome. Bug fixes, new features, docs improvements, whatever.
 yudoku/
 ├── app/                  # Next.js App Router
 │   ├── api/              # API routes
-│   ├── auth/             # Auth pages
-│   ├── home/             # Main app pages
+│   ├── auth/             # Auth redirect
+│   ├── home/             # Signed-in app pages
 │   │   └── courses/      # Course pages and video player
-│   └── components/       # Page-specific components
+│   └── sign-in/          # Sign-in page
 ├── components/           # Shared components
 │   └── ui/               # shadcn/ui primitives
-├── lib/                  # Utilities and helpers
-├── prisma/               # DB schema and migrations
+├── lib/                  # Server helpers and utilities
+├── prisma/               # Database schema and migrations
 ├── public/               # Static files
-└── types/                # TypeScript types
+├── tests/                # Vitest suites
+├── types/                # TypeScript types
+├── auth.ts               # Auth.js configuration
+└── proxy.ts              # Auth route protection
 ```
+
+Use `@/` imports for the project root.
+
+---
 
 ## How we work
 
@@ -76,10 +60,11 @@ yudoku/
    git checkout -b fix/the-bug
    ```
 
-2. **Lint before you commit**
+2. **Lint and test before you commit**
 
    ```bash
-   bun lint
+   bun run lint
+   bun run test
    ```
 
 3. **Commit messages** follow conventional commits:
@@ -89,28 +74,53 @@ yudoku/
    git commit -m "fix: video not pausing on tab switch"
    ```
 
-   Prefixes: `feat:`, `fix:`, `docs:`, `refactor:`, `style:`
+   Prefixes: `feat:`, `fix:`, `docs:`, `refactor:`, `style:`, `test:`
+
+---
 
 ## Code guidelines
 
-- **TypeScript** - type your stuff, avoid `any`
-- **Tailwind** - use shadcn/ui components as a base
-- **React 19 + App Router** - server components by default, client when needed
-- **TanStack React Query** - for client-side data fetching
-- **Prisma** - schema in `prisma/schema.prisma`, run `bunx prisma migrate dev --name your_migration` for changes
-- **Zod** - validate external inputs
+- **TypeScript** — type new code and avoid `any`
+- **Tailwind** — use shadcn/ui components as a base
+- **React 19 + App Router** — server components by default, client components when needed
+- **TanStack React Query** — use it for client-side data fetching
+- **Prisma** — schema lives in `prisma/schema.prisma`; create migrations with `bunx prisma migrate dev --name your_migration`
+- **Zod** — validate external inputs
+- **Auth and ownership** — API routes check the session and resource ownership themselves; keep those checks when you change a route
+
+Treat existing migrations as historical records. Add a new migration for schema changes, and consider existing data and cascade behavior.
+
+---
 
 ## Pull requests
 
-1. Push your branch and open a PR against `main`
-2. Include what you changed and why
-3. Screenshots for UI changes
-4. Link related issues (e.g., "Closes #12")
+1. Push your branch and open a pull request against `main`.
+2. Describe what you changed and why.
+3. Include screenshots for UI changes.
+4. Link related issues, for example `Closes #12`.
+5. Keep the pull request focused on one change when you can.
+
+---
 
 ## Issues
 
-[Open an issue](../../issues/new) for bugs or feature requests. For bugs, include steps to reproduce and expected vs actual behavior.
+[Open an issue](../../issues/new) for bugs or feature requests.
+
+For bugs, include:
+
+- Steps to reproduce
+- Expected behavior
+- Actual behavior
+- Browser, OS, and whether you used a playlist or a single video, if the bug is in course import or playback
+
+---
+
+## Documentation
+
+If a change affects setup, commands, environment variables, or contributor workflow, update [SETUP.md](SETUP.md), this file, or [README.md](README.md) in the same pull request.
+
+---
 
 ## Be cool
 
-Be respectful. Don't be the person who makes it less fun for everyone else.
+Be respectful. Keep reviews and issues focused on the work.

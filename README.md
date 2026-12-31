@@ -2,7 +2,7 @@
 
 Yudoku is a focused way to learn from YouTube — without getting trapped in the algorithm.
 
-It turns playlists into structured courses so you can actually finish what you start.
+It turns playlists and chaptered videos into structured courses so you can actually finish what you start.
 
 No feeds.  
 No recommendations.  
@@ -26,17 +26,22 @@ It’s built around a simple idea:
 
 ## What Yudoku Does
 
-### Turns playlists into courses  
-Any YouTube playlist becomes a structured course with clear progress.
+### Turns YouTube into courses
+Import a public or unlisted playlist as a course with ordered lessons. You can also import a single video; Yudoku splits it into chapters from the timestamps in the video description.
 
-### Tracks real progress  
-You always know what you’ve finished and what’s left. No fake productivity.
+### Plays lessons in a focused session
+Watch inside Yudoku, resume where you left off, and move through the course without YouTube’s sidebar, comments, or recommendations.
 
-### Saves moments, not noise  
-Save timestamps to return to important moments later.  
-Not notes. Not essays. Just context you can jump back to.
+### Tracks real progress
+Mark lessons or chapters complete, see what is left, and optionally set a target completion date. Finishing a course records a certificate.
 
-### Removes distractions  
+### Saves bookmarks and moments
+Bookmark a lesson to return to it later. Save a timestamped moment when something is worth jumping back to.
+
+### Shows study activity
+The profile page tracks streaks, completed courses, hours watched, and a daily activity heatmap.
+
+### Removes distractions
 No recommendations.  
 No algorithmic feed.  
 No infinite scroll.
@@ -45,9 +50,9 @@ No infinite scroll.
 
 ## What Yudoku Is Not
 
-- Not a note-taking app  
-- Not a second brain  
-- Not another content platform  
+- Not a general note-taking app
+- Not a second brain
+- Not another content platform
 
 It’s a focused layer on top of YouTube that helps you *finish* what you start.
 
@@ -55,11 +60,21 @@ It’s a focused layer on top of YouTube that helps you *finish* what you start.
 
 ## Built With
 
-- Next.js  
-- TypeScript  
-- Tailwind CSS  
-- Prisma  
-- PostgreSQL  
+- Next.js
+- React
+- TypeScript
+- Tailwind CSS
+- Prisma
+- PostgreSQL
+- Auth.js
+- YouTube Data API v3
+
+---
+
+## Docs
+
+- [SETUP.md](SETUP.md) — install dependencies, configure PostgreSQL, YouTube Data API v3, and Google OAuth, then run the app
+- [CONTRIBUTING.md](CONTRIBUTING.md) — how to contribute once the project is running locally
 
 ---
 

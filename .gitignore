@@ -43,6 +43,10 @@ next-env.d.ts
 /.clerk/
 
 # AI tools
+/CONTEXT.md
+/AGENTS.md
+/.codex/
+/CODEX.md
 .claude/plans/
 .claude/todos/
 .claude/memory/
