@@ -4,12 +4,32 @@ import SignInForm from "./SignInForm";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 
-export default async function SignInPage() {
+const AUTH_ERROR_MESSAGES: Record<string, string> = {
+  Configuration:
+    "There is a server sign-in configuration error. Check server logs and environment variables.",
+  AccessDenied: "Access denied. You do not have permission to sign in.",
+  OAuthAccountNotLinked:
+    "This email is already associated with another account.",
+  OAuthCallbackError: "Could not complete Google sign-in. Please try again.",
+};
+
+export default async function SignInPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ error?: string | string[] }>;
+}) {
   const session = await auth();
 
   if (session?.user) {
     redirect("/home");
   }
+
+  const params = await searchParams;
+  const rawError = Array.isArray(params.error) ? params.error[0] : params.error;
+  const errorMessage = rawError
+    ? (AUTH_ERROR_MESSAGES[rawError] ??
+      `Sign-in failed (${rawError}). Please try again.`)
+    : null;
 
   return (
     <div className="min-h-screen bg-[#0A0A0A] text-white flex selection:bg-indigo-500/30 font-sans">
@@ -69,7 +89,15 @@ export default async function SignInPage() {
           <div className="group relative">
             <div className="absolute -inset-0.5 bg-gradient-to-b from-white/5 to-transparent rounded-xl opacity-0 group-hover:opacity-100 transition duration-700" />
             <div className="relative bg-[#0A0A0A] border border-white/10 p-1 rounded-xl shadow-2xl shadow-black/50">
-              <div className="bg-[#0F0F0F] p-6 rounded-lg border border-white/5">
+              <div className="bg-[#0F0F0F] p-6 rounded-lg border border-white/5 space-y-4">
+                {errorMessage && (
+                  <div
+                    role="alert"
+                    className="rounded-md border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs text-red-200"
+                  >
+                    {errorMessage}
+                  </div>
+                )}
                 <SignInForm />
               </div>
             </div>

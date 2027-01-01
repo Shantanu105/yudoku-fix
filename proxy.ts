@@ -5,7 +5,7 @@ import { NextResponse } from "next/server";
 // Use the Prisma-free auth config here: the middleware bundle must not
 // include the Prisma native query engine (unsupported C++ addon on Netlify).
 export default NextAuth(authConfig).auth((req) => {
-  const isAuthenticated = !!req.auth;
+  const isAuthenticated = !!req.auth?.user;
   const isAuthPage =
     req.nextUrl.pathname.startsWith("/sign-in") ||
     req.nextUrl.pathname.startsWith("/auth");

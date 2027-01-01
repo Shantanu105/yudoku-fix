@@ -2,6 +2,9 @@ import type { NextAuthConfig } from "next-auth";
 import Google from "next-auth/providers/google";
 
 export const authConfig = {
+  // Required in production outside Vercel/Cloudflare Pages (e.g. Netlify)
+  // when AUTH_TRUST_HOST / AUTH_URL are not explicitly configured.
+  trustHost: true,
   providers: [
     Google({
       clientId: process.env.GOOGLE_CLIENT_ID!,
@@ -22,18 +25,6 @@ export const authConfig = {
         token.id = user.id;
       }
       return token;
-    },
-  },
-  // Ensure cookies work properly in all environments
-  cookies: {
-    sessionToken: {
-      name: `next-auth.session-token`,
-      options: {
-        httpOnly: true,
-        sameSite: "lax",
-        path: "/",
-        secure: process.env.NODE_ENV === "production",
-      },
     },
   },
   pages: {

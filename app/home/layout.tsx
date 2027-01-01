@@ -9,8 +9,8 @@ export default async function HomeLayout({
 }) {
   const session = await auth();
 
-  if (!session) {
-    redirect("/api/auth/signin");
+  if (!session?.user) {
+    redirect("/sign-in");
   }
 
   return <HomeLayoutClient session={session}>{children}</HomeLayoutClient>;
