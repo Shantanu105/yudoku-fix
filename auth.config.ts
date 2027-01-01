@@ -2,6 +2,10 @@ import type { NextAuthConfig } from "next-auth";
 import Google from "next-auth/providers/google";
 
 export const authConfig = {
+  // Auth.js only trusts the request host automatically in development and on
+  // some platforms (e.g. Vercel). Elsewhere, including Netlify, every auth
+  // request fails with UntrustedHost unless this is set.
+  trustHost: true,
   providers: [
     Google({
       clientId: process.env.GOOGLE_CLIENT_ID!,
